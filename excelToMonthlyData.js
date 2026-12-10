@@ -89,10 +89,12 @@ function readMissedCheckpointsFromExcel(excelFilePath, year, month) {
     const tpoiData = {}; // Store T-POI values by Excel vehicle ID
     const tpoiDataByTemplate = {}; // Store T-POI values by template vehicle name
     const excelVehicleToTemplate = {}; // Map Excel vehicle ID to template vehicle name
+    const firstDayByTemplate = {}; // vehicles that only start mid-month (first filled day > 1)
     const daysInMonth = new Date(year, month, 0).getDate();
     
     const skippedRows = [];
-    let lastDayWithData = 0; // last Excel day column that has any value (partial months)
+    let lastDayWithData = 0; // last Excel day column that has real data (partial months)
+    const dayFillCount = {}; // day -> number of vehicle rows with a filled cell (ignores stray single cells)
     // Skip header row and process data rows
     for (let i = 1; i < jsonData.length; i++) {
       const row = jsonData[i];
@@ -119,6 +121,10 @@ function readMissedCheckpointsFromExcel(excelFilePath, year, month) {
         } else {
           routeCode = String(row[1]).trim();
         }
+      }
+      // Normalize routes written like "01-13-C-9641" -> "01-13-9641" (C-XXXX vehicles)
+      if (routeCode) {
+        routeCode = routeCode.replace(/^(\d{2}-\d{2})-C-(\d{4})$/i, '$1-$2');
       }
       
       // Vehicle identifier is in column 3 (index 2) - handle both string and number
@@ -352,6 +358,7 @@ function readMissedCheckpointsFromExcel(excelFilePath, year, month) {
       
       // Extract missed checkpoint data for each day (columns 5 onwards, since column 4 is T-POI)
       const dailyMissedCheckpoints = [];
+      let vehicleFirstDay = null; // first day this vehicle has a filled cell (new vehicles start mid-month)
       
       for (let day = 1; day <= daysInMonth; day++) {
         const columnIndex = 3 + day; // Column 4 is T-POI, so day 1 starts at column 5 (index 4)
@@ -363,7 +370,8 @@ function readMissedCheckpointsFromExcel(excelFilePath, year, month) {
           let missedCount = 0;
           if (missedValue !== null && missedValue !== undefined && missedValue !== '') {
             missedCount = parseInt(missedValue) || 0;
-            if (day > lastDayWithData) lastDayWithData = day;
+            dayFillCount[day] = (dayFillCount[day] || 0) + 1;
+            if (vehicleFirstDay === null) vehicleFirstDay = day;
           }
           
           dailyMissedCheckpoints.push(missedCount);
@@ -374,7 +382,21 @@ function readMissedCheckpointsFromExcel(excelFilePath, year, month) {
       
       // Store missed checkpoint data (even if all zeros)
       missedCheckpointData[matchedVehicle] = dailyMissedCheckpoints;
+      if (vehicleFirstDay !== null && vehicleFirstDay > 1) {
+        firstDayByTemplate[matchedVehicle] = vehicleFirstDay;
+        console.log(`   ↳ starts on day ${vehicleFirstDay} (no data before this day)`);
+      }
       console.log(`✅ Mapped vehicle: ${vehicleIdentifier} → ${matchedVehicle} (T-POI: ${tpoi || 'N/A'}, ${dailyMissedCheckpoints.filter(x => x > 0).length} days with missed checkpoints)`);
+    }
+    
+    // Last day with real data = last day filled for at least 25% of vehicles
+    // (a single stray cell, e.g. a lone 0 under day 31, must not extend the month)
+    {
+      const rowsWithData = Object.keys(missedCheckpointData).length;
+      const minFilled = Math.max(3, Math.ceil(rowsWithData * 0.25));
+      for (let d = 1; d <= daysInMonth; d++) {
+        if ((dayFillCount[d] || 0) >= minFilled) lastDayWithData = d;
+      }
     }
     
     // Save updated templates if any were auto-created
@@ -402,6 +424,7 @@ function readMissedCheckpointsFromExcel(excelFilePath, year, month) {
       missedCheckpointData,
       tpoiData: tpoiDataByTemplate,
       excelTpoiData: tpoiData,
+      firstDayByTemplate,
       skippedRows,
       lastDayWithData: lastDayWithData || daysInMonth,
     };
@@ -413,7 +436,7 @@ function readMissedCheckpointsFromExcel(excelFilePath, year, month) {
 }
 
 // Function to generate monthly data using actual missed checkpoint data and T-POI values
-function generateMonthlyDataWithActualMissedCheckpoints(year, month, missedCheckpointData, tpoiData = {}, lastDayWithData = null) {
+function generateMonthlyDataWithActualMissedCheckpoints(year, month, missedCheckpointData, tpoiData = {}, lastDayWithData = null, firstDayByTemplate = {}) {
   try {
     console.log(`🔧 Generating monthly data for ${year}-${month.toString().padStart(2, '0')}...`);
     
@@ -449,7 +472,8 @@ function generateMonthlyDataWithActualMissedCheckpoints(year, month, missedCheck
       const missedPattern = missedCheckpointData[vehicleName] || new Array(daysInMonth).fill(0);
       
       // Generate data for each day present in Excel
-      for (let day = 1; day <= daysToGenerate; day++) {
+      const vehicleStartDay = firstDayByTemplate[vehicleName] || 1;
+      for (let day = vehicleStartDay; day <= daysToGenerate; day++) {
         // Format date strings
         const dateStr = `${year}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
         const dateTimeStr = `${dateStr} 23:30:00`;
@@ -554,7 +578,7 @@ function processExcelToMonthlyData(excelFilePath, year, month) {
     console.log(`📅 Generating data for ${year}-${month.toString().padStart(2, '0')}`);
     
     // Step 1: Read missed checkpoint data and T-POI from Excel
-    const { missedCheckpointData, tpoiData, excelTpoiData, lastDayWithData } = readMissedCheckpointsFromExcel(excelFilePath, year, month);
+    const { missedCheckpointData, tpoiData, excelTpoiData, lastDayWithData, firstDayByTemplate } = readMissedCheckpointsFromExcel(excelFilePath, year, month);
     
     if (Object.keys(missedCheckpointData).length === 0) {
       console.error('❌ No missed checkpoint data found in Excel file');
@@ -565,7 +589,7 @@ function processExcelToMonthlyData(excelFilePath, year, month) {
     console.log(`📊 Total Excel vehicles with T-POI: ${Object.keys(excelTpoiData || {}).length}`);
     
     // Step 2: Generate monthly data using actual missed checkpoint data and T-POI values
-    const monthlyData = generateMonthlyDataWithActualMissedCheckpoints(year, month, missedCheckpointData, tpoiData, lastDayWithData);
+    const monthlyData = generateMonthlyDataWithActualMissedCheckpoints(year, month, missedCheckpointData, tpoiData, lastDayWithData, firstDayByTemplate || {});
     
     if (monthlyData.length === 0) {
       console.error('❌ Failed to generate monthly data');
