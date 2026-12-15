@@ -151,16 +151,28 @@ const Page = () => {
     }
 
     // Filter by job name search term
+    // Normalize Excel-style routes: "01-13-C-9641" <-> "01-13-9641"
     if (searchTerm) {
-      result = result.filter((job) =>
-        job["Job Name"].toLowerCase().includes(searchTerm.toLowerCase()),
-      );
+      const norm = (s: string) =>
+        s.toLowerCase().replace(/-c-/g, "-").replace(/\s+/g, " ").trim();
+      const term = norm(searchTerm);
+      result = result.filter((job) => {
+        const jobName = String(job["Job Name"] || "");
+        return (
+          jobName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          norm(jobName).includes(term)
+        );
+      });
     }
 
     // Filter by vehicle search term
     if (vehicleSearchTerm) {
       console.log('Searching for vehicle:', vehicleSearchTerm);
       const beforeCount = result.length;
+      const norm = (s: string) =>
+        s.toLowerCase().replace(/-c-/g, "-").replace(/\s+/g, " ").trim();
+      const termRaw = vehicleSearchTerm.toLowerCase();
+      const termNorm = norm(vehicleSearchTerm);
       
       result = result.filter((job: any) => {
         // Check if more_details exists and is an array
@@ -169,8 +181,8 @@ const Page = () => {
         }
         const hasMatch = job.more_details.some((detail: any) => {
           const vehicleName = detail.Vehicle?.toLowerCase() || '';
-          const searchTerm = vehicleSearchTerm.toLowerCase();
-          const matches = vehicleName.includes(searchTerm);
+          const matches =
+            vehicleName.includes(termRaw) || norm(vehicleName).includes(termNorm);
           if (matches) {
             console.log('Found match:', detail.Vehicle, 'for search term:', vehicleSearchTerm);
           }

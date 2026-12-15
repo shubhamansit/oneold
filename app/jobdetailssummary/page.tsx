@@ -60,9 +60,16 @@ const Page = () => {
 
     // Filter by job name search term
     if (searchTerm) {
-      result = result.filter((job) =>
-        job["Job Name"].toLowerCase().includes(searchTerm.toLowerCase()),
-      );
+      const norm = (s: string) =>
+        s.toLowerCase().replace(/-c-/g, "-").replace(/\s+/g, " ").trim();
+      const term = norm(searchTerm);
+      result = result.filter((job) => {
+        const jobName = String(job["Job Name"] || "");
+        return (
+          jobName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          norm(jobName).includes(term)
+        );
+      });
     }
 
     // Filter by date range
