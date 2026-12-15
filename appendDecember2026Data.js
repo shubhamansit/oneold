@@ -1,16 +1,13 @@
 const fs = require('fs');
 const path = require('path');
-const { jobMatchesMonthlyVehicle } = require('./zoneAppendMatching');
+const {
+  jobMatchesMonthlyVehicle,
+  routeFromJobName,
+} = require('./zoneAppendMatching');
 
 /**
  * Append monthlyData_2026_12.json into zone more_details (overwrite same dates).
  */
-function routeFromJobName(jobName) {
-  const special = String(jobName || '').match(/([WE]-\d+-\d{4})/i);
-  if (special) return special[1];
-  const m = String(jobName || '').match(/(\d{2}-\d{2}-\d{4})/);
-  return m ? m[1] : null;
-}
 
 function routeFromVehicle(vehicle) {
   const s = String(vehicle || '');
