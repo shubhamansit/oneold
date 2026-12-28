@@ -58,5 +58,7 @@ export const config = {
     "/morbi/:path*",
     "/bardoli",
     "/bardoli/:path*",
+    "/greenglobe",
+    "/greenglobe/:path*",
   ],
 };

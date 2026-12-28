@@ -29,6 +29,16 @@ export const BARDOLI_WELCOME_ROUTE = "/bardoli";
 
 export const BARDOLI_JOB_SUMMARY_ROUTE = "/bardoli/jobsummary";
 
+export const GREEN_GLOBE_USERS = ["greenglobal@1136"] as const;
+
+export const GREEN_GLOBE_ROUTE = "/greenglobe";
+
+export const GREEN_GLOBE_TRAVEL_SUMMARY_ROUTE = "/greenglobe/travelsummary";
+
+export function isGreenGlobeUser(email?: string | null) {
+  return !!email && GREEN_GLOBE_USERS.some((user) => user === email.toLowerCase());
+}
+
 export function isDaywiseDistanceUser(email?: string | null) {
   return !!email && DAYWISE_DISTANCE_USERS.some((user) => user === email.toLowerCase());
 }
@@ -64,6 +74,10 @@ export function getLoginRedirectForEmail(email: string) {
     return BARDOLI_JOB_SUMMARY_ROUTE;
   }
 
+  if (isGreenGlobeUser(normalizedEmail)) {
+    return GREEN_GLOBE_TRAVEL_SUMMARY_ROUTE;
+  }
+
   return EXISTING_USER_ROUTES[normalizedEmail] || "/";
 }
 
@@ -78,6 +92,12 @@ export function canAccessRoute(email: string | null | undefined, pathname: strin
   const isBardoliRoute =
     pathname === BARDOLI_WELCOME_ROUTE ||
     pathname.startsWith(`${BARDOLI_WELCOME_ROUTE}/`);
+  const isGreenGlobeRoute =
+    pathname === GREEN_GLOBE_ROUTE || pathname.startsWith(`${GREEN_GLOBE_ROUTE}/`);
+
+  if (isGreenGlobeUser(normalizedEmail)) {
+    return isGreenGlobeRoute;
+  }
 
   if (isDaywiseDistanceUser(normalizedEmail)) {
     return isDaywiseRoute;
@@ -100,6 +120,7 @@ export function canAccessRoute(email: string | null | undefined, pathname: strin
     !isHmcRoute &&
     !isMorbiRoute &&
     !isBardoliRoute &&
+    !isGreenGlobeRoute &&
     normalizedEmail in EXISTING_USER_ROUTES
   );
 }

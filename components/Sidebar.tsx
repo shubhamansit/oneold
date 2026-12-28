@@ -33,6 +33,7 @@ import { getCookie } from "cookies-next/client";
 import {
   isBardoliUser,
   isDaywiseDistanceUser,
+  isGreenGlobeUser,
   isHmcUser,
   isMorbiUser,
 } from "@/lib/authUsers";
@@ -290,6 +291,18 @@ function AppSidebarContent({
                       ],
                     },
                   ]
+                : isGreenGlobeUser(email)
+                ? [
+                    {
+                      title: "Reports",
+                      items: [
+                        {
+                          name: "Travel Summary",
+                          href: "/greenglobe/travelsummary",
+                        },
+                      ],
+                    },
+                  ]
                 : isDaywiseDistanceUser(email)
                 ? [
                     {
@@ -359,7 +372,10 @@ function AppSidebarContent({
 
               const menuItems = isDaywiseDistanceUser(email)
                 ? []
-                : isHmcUser(email) || isMorbiUser(email) || isBardoliUser(email)
+                : isHmcUser(email) ||
+                    isMorbiUser(email) ||
+                    isBardoliUser(email) ||
+                    isGreenGlobeUser(email)
                 ? [
                     {
                       id: "menu_03",
@@ -482,7 +498,8 @@ function AppSidebarContent({
         <SidebarFooter className="mt-auto">
           {isDaywiseDistanceUser(activeData.email) ||
           isHmcUser(activeData.email) ||
-          isMorbiUser(activeData.email) ? (
+          isMorbiUser(activeData.email) ||
+          isGreenGlobeUser(activeData.email) ? (
             <div className="flex flex-col items-center gap-2 p-2">
               <Button
                 variant="ghost"

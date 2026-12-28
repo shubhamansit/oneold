@@ -21,13 +21,19 @@ import Cookies from "js-cookie";
 import Image from "next/image";
 import jwt from "jsonwebtoken";
 import { Loader2 } from "lucide-react";
-import { getLoginRedirectForEmail } from "@/lib/authUsers";
+import { getLoginRedirectForEmail, isGreenGlobeUser } from "@/lib/authUsers";
 
 // Set to true to disable login and show "contact administrator" message
 const LOGIN_DISABLED = false;
 
 const formSchema = z.object({
-  email: z.string().email(),
+  email: z
+    .string()
+    .refine(
+      (value) =>
+        z.string().email().safeParse(value).success || isGreenGlobeUser(value),
+      { message: "Invalid email" }
+    ),
   password: z.string(),
 });
 
@@ -63,7 +69,8 @@ const LoginPage = () => {
         (normalizedEmail === "mmcshreeji@gmail.com" &&
           password === "Ans@123") ||
         (normalizedEmail === "karni.bardoli@ansitindia.com" &&
-          password === "Karnibardoli@123");
+          password === "Karnibardoli@123") ||
+        (normalizedEmail === "greenglobal@1136" && password === "Ggw@0558");
 
       if (isValidLogin) {
         const token = jwt.sign({ email: normalizedEmail }, "SUPERSECRET");
